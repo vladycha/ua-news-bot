@@ -4,6 +4,9 @@ Remembers what was already posted in seen.json (committed back by the workflow).
 import html, json, os, re, sys, time, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
+import http.cookiejar
+
+OPENER = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
 FEEDS = [
     ("Rust", "https://store.steampowered.com/feeds/news/app/252490/?l=english", 0xCD412B),
@@ -21,7 +24,7 @@ UA = {"User-Agent": "Mozilla/5.0 (games-news-bot; +github actions)"}
 
 
 def get(url, timeout=30):
-    with urllib.request.urlopen(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
+    with OPENER.open(urllib.request.Request(url, headers=UA), timeout=timeout) as r:
         return r.read()
 
 
