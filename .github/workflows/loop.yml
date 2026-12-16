@@ -1,0 +1,41 @@
+name: News loop (every 10 min)
+on:
+  workflow_dispatch: {}
+  schedule:
+    - cron: "23 */2 * * *"   # backup start if the loop ever stops
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: news-loop
+  cancel-in-progress: false
+jobs:
+  loop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Check news every 10 minutes for ~5.5 hours
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
+        run: |
+          git config user.name "news-bot"
+          git config user.email "news-bot@users.noreply.github.com"
+          end=$((SECONDS + 330*60))
+          while [ $SECONDS -lt $end ]; do
+            python tg_news.py || true
+            python games_news.py || true
+            git add seen.json seen_tg.json 2>/dev/null || true
+            if ! git diff --cached --quiet; then
+              git commit -m "update seen" -q && (git pull --rebase -q && git push -q || true)
+            fi
+            sleep 600
+          done
+      - name: Start the next loop
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run loop.yml --ref main
