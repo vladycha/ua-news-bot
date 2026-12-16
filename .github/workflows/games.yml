@@ -1,7 +1,5 @@
 name: Game news to Discord (Russian)
 on:
-  schedule:
-    - cron: "13,43 * * * *"
   workflow_dispatch: {}
 permissions:
   contents: write
