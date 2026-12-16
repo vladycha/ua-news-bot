@@ -10,8 +10,10 @@ FEEDS = [
     ("CS2", "https://store.steampowered.com/feeds/news/app/730/?l=english", 0xF0A30A),
     ("DayZ", "https://store.steampowered.com/feeds/news/app/221100/?l=english", 0x4C5844),
     ("Dota 2", "https://store.steampowered.com/feeds/news/app/570/?l=english", 0xA72014),
-    ("CS2 · HLTV", "https://www.hltv.org/rss/news", 0x2B5B8E),
+    ("Киберспорт · Sports.ru", "https://cyber.sports.ru/rss/topnews.xml", 0x2B5B8E),
 ]
+NO_TRANSLATE = {"Киберспорт · Sports.ru"}           # already in Russian
+CATEGORY_FILTER = {"Киберспорт · Sports.ru": {"CS 2", "Dota 2"}}  # skip streamers, movies etc.
 SEEN_FILE = "seen.json"
 MAX_AGE = timedelta(days=3)
 PER_FEED = 2          # at most this many new items per feed per run
@@ -105,6 +107,9 @@ def main():
         for it in root.iter("item"):
             link = (it.findtext("link") or it.findtext("guid") or "").strip()
             date = parse_date(it.findtext("pubDate") or "")
+            cats = CATEGORY_FILTER.get(name)
+            if cats and (it.findtext("category") or "").strip() not in cats:
+                continue
             if link:
                 items.append((date or now, link, it))
         items.sort(key=lambda x: x[0], reverse=True)
@@ -112,16 +117,17 @@ def main():
         for _, link, _ in items:
             seen.add(link)               # everything currently in the feed counts as seen
         for date, link, it in new[: 1 if first_run else PER_FEED]:
-            title = translate(clean(it.findtext("title") or ""))
+            tr = (lambda s: s) if name in NO_TRANSLATE else translate
+            title = tr(clean(it.findtext("title") or ""))
             if title is None:           # translation unavailable: retry on the next run
                 seen.discard(link)
                 continue
             body = clean(it.findtext("description") or "")
-            body = translate(body[:700]) or ""
+            body = tr(body[:700]) or ""
             time.sleep(1)
             if len(body) > 350:
                 body = body[:350].rsplit(" ", 1)[0] + "…"
-            e = {"author": {"name": f"{name} — новости (перевод автоматический)"},
+            e = {"author": {"name": f"{name} — новости" + ("" if name in NO_TRANSLATE else " (перевод автоматический)")},
                  "title": title[:250], "url": link, "color": color}
             if body:
                 e["description"] = body
