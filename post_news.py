@@ -81,8 +81,20 @@ def collect():
     return [(label, collect_side(feeds)) for label, feeds in SIDES]
 
 
+def download(url, referer):
+    """Fetch the picture ourselves: some sites refuse Discord's image proxy."""
+    try:
+        req = urllib.request.Request(url, headers={**UA, "Referer": referer})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            data = r.read(8_000_001)
+        return data if 0 < len(data) <= 8_000_000 else None
+    except Exception as e:
+        print(f"image download failed: {e}", file=sys.stderr)
+        return None
+
+
 def post(webhook, picked):
-    embeds = []
+    embeds, files = [], []
     for label, it in picked:
         if not it:
             continue
@@ -91,15 +103,28 @@ def post(webhook, picked):
         if it["source"] not in NO_LINK:
             e["url"] = it["link"]
         if it["image"]:
-            e["image"] = {"url": it["image"]}
+            data = download(it["image"], it["link"])
+            if data:
+                name = f"news{len(files)}.jpg"
+                files.append((name, data))
+                e["image"] = {"url": f"attachment://{name}"}
+            else:
+                e["image"] = {"url": it["image"]}
         embeds.append(e)
-    body = json.dumps({
+    payload = json.dumps({
         "content": "**🗞 Война в Украине — одна новость с каждой стороны**\n"
                    "_Заголовки на языке источника. Это позиции источников, а не проверенные факты._",
-        "embeds": embeds, "username": "Новости", "allowed_mentions": {"parse": []}}).encode()
-    req = urllib.request.Request(webhook, data=body, method="POST",
-                                 headers={"Content-Type": "application/json", **UA})
-    urllib.request.urlopen(req, timeout=30).read()
+        "embeds": embeds, "username": "Новости", "allowed_mentions": {"parse": []}})
+    boundary = "----newsbot7d9c"
+    parts = [f"--{boundary}\r\nContent-Disposition: form-data; name=\"payload_json\"\r\n"
+             f"Content-Type: application/json\r\n\r\n{payload}\r\n".encode()]
+    for i, (name, data) in enumerate(files):
+        parts.append((f"--{boundary}\r\nContent-Disposition: form-data; name=\"files[{i}]\"; "
+                      f"filename=\"{name}\"\r\nContent-Type: image/jpeg\r\n\r\n").encode() + data + b"\r\n")
+    parts.append(f"--{boundary}--\r\n".encode())
+    req = urllib.request.Request(webhook, data=b"".join(parts), method="POST",
+                                 headers={"Content-Type": f"multipart/form-data; boundary={boundary}", **UA})
+    urllib.request.urlopen(req, timeout=60).read()
 
 
 def main():
@@ -107,6 +132,8 @@ def main():
     if not webhook:
         sys.exit("DISCORD_WEBHOOK_URL is not set")
     picked = collect()
+    for label, it in picked:
+        print(label, it and (it["source"], it["image"], it["link"]))
     if not any(it for _, it in picked):
         print("nothing to post")
         return
