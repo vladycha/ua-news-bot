@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Game / esports news -> Russian (machine translation) -> Discord webhook.
 Remembers what was already posted in seen.json (committed back by the workflow)."""
-import html, json, os, re, sys, urllib.parse, urllib.request, xml.etree.ElementTree as ET
+import html, json, os, re, sys, time, urllib.parse, urllib.request, xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
@@ -23,16 +23,38 @@ def get(url, timeout=30):
         return r.read()
 
 
+def _gtx(text, host):
+    q = urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": "ru", "dt": "t", "q": text})
+    data = json.loads(get(f"https://{host}/translate_a/single?" + q))
+    return "".join(p[0] for p in data[0] if p and p[0])
+
+
+def _mymemory(text):
+    out = []
+    for chunk in re.findall(r".{1,450}(?:\s|$)", text, re.S):
+        q = urllib.parse.urlencode({"q": chunk.strip(), "langpair": "Autodetect|ru"})
+        res = json.loads(get("https://api.mymemory.translated.net/get?" + q))["responseData"]["translatedText"]
+        if "MYMEMORY WARNING" in res.upper():
+            raise RuntimeError("mymemory quota")
+        out.append(res)
+    return " ".join(out)
+
+
 def translate(text):
+    """Russian translation or None if every service failed (caller must not post English)."""
     if not text.strip():
         return text
-    try:
-        q = urllib.parse.urlencode({"client": "gtx", "sl": "auto", "tl": "ru", "dt": "t", "q": text})
-        data = json.loads(get("https://translate.googleapis.com/translate_a/single?" + q))
-        return "".join(p[0] for p in data[0] if p and p[0]) or text
-    except Exception as e:
-        print("translate failed:", e, file=sys.stderr)
-        return text
+    for attempt in range(3):
+        for fn in (lambda t: _gtx(t, "translate.googleapis.com"),
+                   lambda t: _gtx(t, "translate.google.com"), _mymemory):
+            try:
+                res = fn(text)
+                if res and res.strip():
+                    return res
+            except Exception as e:
+                print("translate failed:", e, file=sys.stderr)
+        time.sleep(4 * (attempt + 1))
+    return None
 
 
 def clean(raw):
@@ -91,8 +113,12 @@ def main():
             seen.add(link)               # everything currently in the feed counts as seen
         for date, link, it in new[: 1 if first_run else PER_FEED]:
             title = translate(clean(it.findtext("title") or ""))
+            if title is None:           # translation unavailable: retry on the next run
+                seen.discard(link)
+                continue
             body = clean(it.findtext("description") or "")
-            body = translate(body[:700])
+            body = translate(body[:700]) or ""
+            time.sleep(1)
             if len(body) > 350:
                 body = body[:350].rsplit(" ", 1)[0] + "…"
             e = {"author": {"name": f"{name} — новости (перевод автоматический)"},
