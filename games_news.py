@@ -13,7 +13,8 @@ FEEDS = [
     ("CS2", "https://store.steampowered.com/feeds/news/app/730/?l=english", 0xF0A30A),
     ("DayZ", "https://store.steampowered.com/feeds/news/app/221100/?l=english", 0x4C5844),
     ("Dota 2", "https://store.steampowered.com/feeds/news/app/570/?l=english", 0xA72014),
-    ("Киберспорт · Sports.ru", "https://cyber.sports.ru/rss/topnews.xml", 0x2B5B8E),
+    # Esports news comes from the Cybersport.ru Telegram channel (tg_news.py);
+    # HLTV and Sports.ru block GitHub servers.
 ]
 NO_TRANSLATE = {"Киберспорт · Sports.ru"}           # already in Russian
 CATEGORY_FILTER = {"Киберспорт · Sports.ru": {"CS 2", "Dota 2"}}  # skip streamers, movies etc.
