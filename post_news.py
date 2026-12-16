@@ -11,9 +11,10 @@ SIDES = [
         "Ukrainska Pravda": "https://www.pravda.com.ua/eng/rss/",
         "Kyiv Independent": "https://kyivindependent.com/news-archive/rss/",
     }),
-    ("🇷🇺 Российский источник (государственное агентство)", {
-        "ТАСС": "https://tass.com/rss/v2.xml",
-        "РИА Новости": "https://ria.ru/export/rss2/archive/index.xml",
+    ("🇷🇺 Российский источник", {
+        "Интерфакс": "https://www.interfax.ru/rss.asp",
+        "Коммерсантъ": "https://www.kommersant.ru/RSS/news.xml",
+        "РБК": "https://rssexport.rbc.ru/rbcnews/news/30/full.rss",
     }),
 ]
 KEYWORDS = re.compile(r"ukrain|украин|україн|kyiv|kiev|киев|київ|zelensk|зеленск|"
