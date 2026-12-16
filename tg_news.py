@@ -6,6 +6,7 @@ import html, json, os, re, sys, time, urllib.parse, urllib.request
 # (username, title, color, translate to Russian?)
 CHANNELS = [("ross_name", "Ross Name 🌍", 0x2AABEE, False),
             # ("insiderukr", "INSIDER UA", 0xFFD500, True),  # disabled
+            ("csru_official", "Cybersport.ru · CS2 и Dota 2", 0xF0A30A, False),
             ]
 SEEN_FILE = "seen_tg.json"
 MAX_PER_RUN = 5
