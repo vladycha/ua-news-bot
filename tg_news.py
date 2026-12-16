@@ -8,6 +8,12 @@ CHANNELS = [("ross_name", "Ross Name 🌍", 0x2AABEE, False),
             # ("insiderukr", "INSIDER UA", 0xFFD500, True),  # disabled
             ("csru_official", "Cybersport.ru · CS2 и Dota 2", 0xF0A30A, False),
             ]
+# Per-channel limits and topic filters
+CHANNEL_MAX = {"csru_official": 2}            # at most 2 posts per check
+CS_RE = re.compile(r"\bcs\s?2?\b|\bкс\b|counter[- ]?strike|мейджор|\bmajor\b|\biem\b|\bblast\b|"
+                   r"\bpgl\b|\besl\b|faceit|hltv|donk|m0nesy|s1mple|zywoo|sh1ro|🔫", re.I)
+DOTA_RE = re.compile(r"dota|дот[аеуы]|\bti\s?\d|the international|аегис|яторо|yatoro", re.I)
+CHANNEL_FILTER = {"csru_official": lambda text: bool(CS_RE.search(text)) and not DOTA_RE.search(text)}
 SEEN_FILE = "seen_tg.json"
 MAX_PER_RUN = 5
 EXCERPT = 450
@@ -87,7 +93,10 @@ def main():
         new = [p for p in posts if p["post"] not in seen and (p["text"] or p["photo"])]
         for p in posts:
             seen.add(p["post"])
-        new = new[-1:] if first_run else new[-MAX_PER_RUN:]
+        flt = CHANNEL_FILTER.get(name)
+        if flt:
+            new = [p for p in new if flt(p["text"])]
+        new = new[-1:] if first_run else new[-CHANNEL_MAX.get(name, MAX_PER_RUN):]
         for p in new:
             text = p["text"]
             if tr:
