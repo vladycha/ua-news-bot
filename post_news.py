@@ -1,4 +1,4 @@
-#!/usr/bin/env python3
+        "Украинская правда": "https://www.pravda.com.ua/rus/rss/",#!/usr/bin/env python3
 """Daily: one story about the war in Ukraine from a Ukrainian and one from a Russian source
 and post them to a Discord channel through a webhook. Python stdlib only."""
 import json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
@@ -8,8 +8,7 @@ from email.utils import parsedate_to_datetime
 # Two sides. Feeds of one side are merged; the newest story (preferably with a picture) wins.
 SIDES = [
     ("🇺🇦 Украинский источник", {
-        "Ukrainska Pravda": "https://www.pravda.com.ua/eng/rss/",
-        "Kyiv Independent": "https://kyivindependent.com/news-archive/rss/",
+        "Украинская правда": "https://www.pravda.com.ua/rus/rss/",
     }),
     ("🇷🇺 Российский источник", {
         "Интерфакс": "https://www.interfax.ru/rss.asp",
