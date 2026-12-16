@@ -1,4 +1,4 @@
-        "Украинская правда": "https://www.pravda.com.ua/rus/rss/",#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Daily: one story about the war in Ukraine from a Ukrainian and one from a Russian source
 and post them to a Discord channel through a webhook. Python stdlib only."""
 import json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
