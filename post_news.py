@@ -1,21 +1,24 @@
 #!/usr/bin/env python3
-"""Daily: pick up to 2 top stories about the war in Ukraine from several RSS feeds
+"""Daily: one story about the war in Ukraine from a Ukrainian and one from a Russian source
 and post them to a Discord channel through a webhook. Python stdlib only."""
 import json, os, re, sys, urllib.request, xml.etree.ElementTree as ET
 from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 
-FEEDS = {
-    "Kyiv Independent": "https://kyivindependent.com/news-archive/rss/",
-    "Ukrainska Pravda": "https://www.pravda.com.ua/eng/rss/",
-    "BBC News": "https://feeds.bbci.co.uk/news/world/rss.xml",
-    "Al Jazeera": "https://www.aljazeera.com/xml/rss/all.xml",
-    "Meduza": "https://meduza.io/rss/all",
-}
+# Two sides. Feeds of one side are merged; the newest matching story wins.
+SIDES = [
+    ("🇺🇦 Украинский источник", {
+        "Ukrainska Pravda": "https://www.pravda.com.ua/eng/rss/",
+        "Kyiv Independent": "https://kyivindependent.com/news-archive/rss/",
+    }),
+    ("🇷🇺 Российский источник (государственное агентство)", {
+        "ТАСС": "https://tass.com/rss/v2.xml",
+        "РИА Новости": "https://ria.ru/export/rss2/archive/index.xml",
+    }),
+]
 KEYWORDS = re.compile(r"ukrain|украин|україн|kyiv|kiev|киев|київ|zelensk|зеленск|"
                       r"donetsk|донецк|kharkiv|харьков|zaporizh|запорож|kherson|херсон", re.I)
 MAX_AGE = timedelta(hours=26)
-MAX_POSTS = 2
 UA = {"User-Agent": "Mozilla/5.0 (ua-news-bot; +github actions)"}
 
 
@@ -33,10 +36,10 @@ def parse_date(text):
         return None
 
 
-def collect():
+def collect_side(feeds):
     now = datetime.now(timezone.utc)
     items = []
-    for source, url in FEEDS.items():
+    for source, url in feeds.items():
         try:
             root = fetch(url)
         except Exception as e:
@@ -51,28 +54,20 @@ def collect():
                 continue
             if KEYWORDS.search(title) or KEYWORDS.search(desc):
                 items.append({"source": source, "title": title, "link": link, "date": date})
-    return items
-
-
-def pick(items):
-    # Prefer one story per outlet, newest first, so the post is not one-sided.
     items.sort(key=lambda x: x["date"], reverse=True)
-    chosen, used = [], set()
-    for it in items:
-        if it["source"] in used:
-            continue
-        used.add(it["source"])
-        chosen.append(it)
-        if len(chosen) == MAX_POSTS:
-            break
-    return chosen
+    return items[0] if items else None
 
 
-def post(webhook, chosen):
-    lines = ["**🗞 Война в Украине — главное за день**"]
-    for it in chosen:
-        lines.append(f"• {it['title']}\n  Источник: {it['source']} — <{it['link']}>")
-    lines.append("_Заголовки на языке источника, ссылки ведут на оригинал._")
+def collect():
+    return [(label, collect_side(feeds)) for label, feeds in SIDES]
+
+
+def post(webhook, picked):
+    lines = ["**🗞 Война в Украине — одна новость с каждой стороны**"]
+    for label, it in picked:
+        if it:
+            lines.append(f"{label}: **{it['source']}**\n{it['title']}\n<{it['link']}>")
+    lines.append("_Заголовки на языке источника. Это пересказ позиций источников, а не проверенные факты._")
     body = json.dumps({"content": "\n".join(lines), "username": "Новости",
                        "allowed_mentions": {"parse": []}}).encode()
     req = urllib.request.Request(webhook, data=body, method="POST",
@@ -84,12 +79,12 @@ def main():
     webhook = os.environ.get("DISCORD_WEBHOOK_URL")
     if not webhook:
         sys.exit("DISCORD_WEBHOOK_URL is not set")
-    chosen = pick(collect())
-    if not chosen:
+    picked = collect()
+    if not any(it for _, it in picked):
         print("nothing to post")
         return
-    post(webhook, chosen)
-    print(f"posted {len(chosen)} items")
+    post(webhook, picked)
+    print(f"posted {sum(1 for _, it in picked if it)} items")
 
 
 if __name__ == "__main__":
